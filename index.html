@@ -442,14 +442,24 @@ function kmFromMe(s){
   const h = Math.sin(rad(s.lat-a[0])/2)**2 + Math.cos(rad(a[0]))*Math.cos(rad(s.lat))*Math.sin(rad(s.lon-a[1])/2)**2;
   return Math.round(6371 * 2 * Math.asin(Math.sqrt(h)));
 }
+function detailScore(s){
+  if (typeof s.detail_score === "number") return s.detail_score;
+  const det = String(s.details || "");
+  return [s.pay, s.city, s.hours || s.date_text, s.armed,
+          det.includes("🎓"), det.includes("👤") || s.company, s.notes]
+         .filter(Boolean).length;
+}
 function ordered(list){
-  // fresh (<=2 min) on top; daily >24h removed, full-month ads after 30 days
+  // fresh (<=2 min) on top, then sinks; within each bucket open before
+  // taken (taken stay visible), most details first, newest as tie-break.
+  // daily >24h removed, full-month ads after 30 days
   const now = Date.now()/1000;
   return list.filter(s => now - (s.bumped_at || s.created_at || now) <= (s.long_term ? 30*86400 : 24*3600))
     .sort((a,b) => {
       const ta = a.bumped_at || a.created_at || 0, tb = b.bumped_at || b.created_at || 0;
       const fa = now - ta <= 120, fb = now - tb <= 120;
-      return (fb - fa) || (tb - ta);
+      return (fb - fa) || (isTaken(a) - isTaken(b)) ||
+             (detailScore(b) - detailScore(a)) || (tb - ta);
     });
 }
 function isNight(s){
@@ -458,6 +468,19 @@ function isNight(s){
   if (!m) return false;
   const start = +m[1], end = +m[2];
   return start >= 18 || start < 5 || end <= 6;
+}
+function publishedText(s){
+  const t = s.bumped_at || s.published_at || s.created_at;
+  if (!t) return "";
+  const d = new Date(t * 1000);
+  const fmt = o => new Intl.DateTimeFormat("he-IL", {timeZone: "Asia/Jerusalem", ...o}).format(d);
+  const today = new Intl.DateTimeFormat("he-IL", {timeZone: "Asia/Jerusalem",
+    day: "2-digit", month: "2-digit", year: "numeric"}).format(new Date());
+  const day = fmt({day: "2-digit", month: "2-digit", year: "numeric"});
+  const yest = new Intl.DateTimeFormat("he-IL", {timeZone: "Asia/Jerusalem",
+    day: "2-digit", month: "2-digit", year: "numeric"}).format(new Date(Date.now() - 86400000));
+  const label = day === today ? "היום" : day === yest ? "אתמול" : fmt({day: "2-digit", month: "2-digit"});
+  return "🕐 פורסם " + label + " " + fmt({hour: "2-digit", minute: "2-digit", hour12: false});
 }
 function agoText(s){
   const t = s.bumped_at || s.published_at || s.created_at;
@@ -503,7 +526,9 @@ function cardHtml(s){
     </div>
     ${meta ? `<div class="meta"><div class="line">${IC.pin}<span>${esc(meta)}</span></div></div>` : ""}
     ${s.armed ? `<div class="meta"><div class="line">${IC.shield}<span>${esc(s.armed)}</span></div></div>` : ""}
+    ${s.details ? `<div class="raw">${esc(s.details)}</div>` : ""}
     ${s.notes ? `<div class="raw">📝 הערות: ${esc(s.notes)}</div>` : ""}
+    ${publishedText(s) ? `<div class="raw">${esc(publishedText(s))}</div>` : ""}
     <div class="btn-row">
       ${isTaken(s)
         ? `<button class="come taken" disabled>✅ ${esc(s.status)}</button>`
