@@ -93,10 +93,8 @@ body{background:#fff;color:var(--navy);font-family:"Heebo",-apple-system,"Segoe 
   font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:9px}
 .come:active{opacity:.85}
 .come.sent{background:#e7f4ec;color:var(--gray)}
-.bookmark{flex:0 0 42px;width:42px;height:42px;border-radius:50%;background:#fff;border:1px solid var(--line);
-  display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
-.bookmark svg{width:17px;height:17px}
-.bookmark.saved svg path{fill:var(--green);stroke:var(--green)}
+.sdar{flex:1;height:42px;border-radius:999px;background:#fff;border:1px solid var(--line);
+  color:var(--navy);font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .posted{margin-top:8px;display:flex;align-items:center;justify-content:flex-end;gap:6px;font-size:11px;color:var(--gray2)}
 .posted .dot{width:6px;height:6px;border-radius:50%;background:#35c26e}
 .empty{text-align:center;color:var(--gray);padding:52px 16px 30px;line-height:1.9;font-size:15px}
@@ -480,42 +478,32 @@ function isTaken(s){ return s.status === "נלקחה" || s.status === "נתפס"
 function badgeHtml(s){
   if (s.status === "נלקחה" || s.status === "נתפס") return '<span class="badge taken">✅ ' + esc(s.status) + '</span>';
   if (s.long_term) return '<span class="badge longterm">📌 לטווח ארוך · חודש לפחות</span>';
-  if (s.urgent) return '<span class="badge urgent">🔥 דחוף · מאבטח עכשיו</span>';
-  if (isNight(s)) return '<span class="badge night">🌙 משמרת לילה</span>';
-  return '<span class="badge day">☀️ משמרת יום</span>';
+  if (s.urgent) return '<span class="badge urgent">🔥 דחוף</span>';
+  return "";
 }
 function cardHtml(s){
-  const km = kmFromMe(s);
-  const title = s.title || (s.city ? "אבטחה ב" + s.city : "משמרת אבטחה");
-  const payNum = s.pay && String(s.pay).replace(".", "").match(/^\d+$/) ? s.pay : null;
-  const when = [s.date_text, s.hours].filter(Boolean).join(" · ");
-  const company = s.company || s.company_name || "";
-  const need = [s.armed, s.urgent ? "כניסה מיידית" : ""].filter(Boolean).join(" · ");
+  const title = s.title || (s.raw_text ? s.raw_text.slice(0, 120)
+                 : (s.city ? "אבטחה ב" + s.city : "משמרת אבטחה"));
+  const payNum = s.pay && String(s.pay).match(/^[\d.]+(\s*-\s*[\d.]+)?$/) ? s.pay : null;
+  const meta = [s.city, s.date_text, s.hours].filter(Boolean).join(" · ");
+  const badge = badgeHtml(s);
   return `
   <div class="card ${s.urgent && !isTaken(s) ? "urgent" : ""} ${isTaken(s) ? "taken" : ""}">
-    ${badgeHtml(s)}
+    ${badge}
     <div class="title-row">
       <div class="title">${esc(title)}</div>
       ${payNum ? `<div class="pay"><span class="per">לשעה</span><span class="num">${esc(payNum)}</span><span class="cur">₪</span></div>`
                : (s.pay ? `<div class="pay"><span class="num" style="font-size:20px">${esc(s.pay)}</span></div>` : "")}
     </div>
-    <div class="meta">
-      ${s.city || km !== null || s.waze_url ? `<div class="line">${IC.pin}<span>${esc(s.city || "")}${km !== null ? ` · <span class="km">כ־${km} ק״מ ממך</span>` : ""}${s.waze_url ? ` · <a href="${esc(s.waze_url)}" onclick="return openWaze(this.href)">ווייז ↗</a>` : ""}</span></div>` : ""}
-      ${when || company ? `<div class="split">
-        ${when ? `<div class="line">${IC.clock}<span>${esc(when)}</span></div>` : "<span></span>"}
-        ${company ? `<div class="line">${IC.building}<span>${esc(company)}</span></div>` : ""}
-      </div>` : ""}
-      ${need ? `<div class="line">${s.urgent ? IC.shield : IC.person}<span>נדרש מאבטח 1${need ? " · " + esc(need) : ""}</span></div>` : ""}
-    </div>
-    ${s.raw_text && !s.title ? `<div class="raw">${esc(s.raw_text)}</div>` : ""}
+    ${meta ? `<div class="meta"><div class="line">${IC.pin}<span>${esc(meta)}</span></div></div>` : ""}
+    ${s.armed ? `<div class="meta"><div class="line">${IC.shield}<span>${esc(s.armed)}</span></div></div>` : ""}
     ${s.notes ? `<div class="raw">📝 הערות: ${esc(s.notes)}</div>` : ""}
     <div class="btn-row">
       ${isTaken(s)
         ? `<button class="come taken" disabled>✅ ${esc(s.status)}</button>`
         : `<button class="come ${sentCome.has(s.id) ? "sent" : ""}" onclick="come(${s.id}, this)">${sentCome.has(s.id) ? "נשלח למפרסם ✓" : "אני בא ←"}</button>`}
-      <button class="bookmark ${savedMarks.has(s.id) ? "saved" : ""}" onclick="toggleSave(${s.id}, this)" aria-label="שמור">${IC.bookmark}</button>
+      <button class="sdar" onclick="openBot('sdar_${s.id}')">💬 צ'אט עם הסדרן</button>
     </div>
-    ${agoText(s) ? `<div class="posted"><span class="dot"></span>${agoText(s)}</div>` : ""}
   </div>`;
 }
 function render(){
@@ -627,10 +615,6 @@ function toBot(payload){
   return openBot(payload.type); // too long: bot starts the same flow in chat
 }
 function choosePlan(param){ openBot(param); }
-function openWaze(url){
-  if (tg && tg.openLink) { tg.openLink(url); return false; }
-  return true;
-}
 function upgrade(){ openBot("upgrade"); }
 function come(id, btn){
   if (sentCome.has(id)) return;
