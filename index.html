@@ -200,7 +200,7 @@ nav .plus svg{width:22px;height:22px}
   <section id="tab-publish">
     <div class="greet">
       <h1>פרסום משמרת</h1>
-      <div class="sub">לחברות אבטחה — המשמרת תישלח לאישור הסדרן לפני פרסום.</div>
+      <div class="sub">לחברות אבטחה — המשמרת מתפרסמת מיד בבוט ובאפליקציה. רק מודעה חריגה עוברת לאישור הסדרן.</div>
     </div>
     <div class="form-card">
       <label>עיר</label><input id="p-city" placeholder="לדוגמה: תל אביב">
@@ -210,7 +210,7 @@ nav .plus svg{width:22px;height:22px}
       <label>חמוש?</label>
       <select id="p-armed"><option>לא חמוש</option><option>חמוש</option></select>
       <label class="check"><input type="checkbox" id="p-urgent"> 🔥 דחוף — מעכשיו לעכשיו</label>
-      <button class="primary" onclick="publish()">שלח לאישור</button>
+      <button class="primary" onclick="publish()">פרסם עכשיו</button>
       <div class="meta" id="p-msg"></div>
     </div>
   </section>
@@ -416,7 +416,7 @@ function cardHtml(s){
     </div>
     ${s.raw_text && !s.title ? `<div class="raw">${esc(s.raw_text)}</div>` : ""}
     <div class="btn-row">
-      <button class="come ${sentCome.has(s.id) ? "sent" : ""}" onclick="come(${s.id}, this)">${sentCome.has(s.id) ? "ממתין לאישור ✓" : "אני בא ←"}</button>
+      <button class="come ${sentCome.has(s.id) ? "sent" : ""}" onclick="come(${s.id}, this)">${sentCome.has(s.id) ? "נשלח למפרסם ✓" : "אני בא ←"}</button>
       <button class="bookmark ${savedMarks.has(s.id) ? "saved" : ""}" onclick="toggleSave(${s.id}, this)" aria-label="שמור">${IC.bookmark}</button>
     </div>
     ${agoText(s) ? `<div class="posted"><span class="dot"></span>${agoText(s)}</div>` : ""}
@@ -499,7 +499,7 @@ function come(id, btn){
   if (sentCome.has(id)) return;
   if (toBot({type: "come", shift_id: id})) {
     sentCome.add(id);
-    if (btn) { btn.classList.add("sent"); btn.textContent = "ממתין לאישור ✓"; }
+    if (btn) { btn.classList.add("sent"); btn.textContent = "נשלח למפרסם ✓"; }
   }
 }
 function setAvailability(){
@@ -518,7 +518,7 @@ function publish(){
   if (toBot({type: "publish", city: v("p-city"), when: v("p-when"), hours: v("p-hours"),
              pay: v("p-pay"), armed: document.getElementById("p-armed").value,
              urgent: document.getElementById("p-urgent").checked}))
-    document.getElementById("p-msg").textContent = "נשלח לאישור ✅";
+    document.getElementById("p-msg").textContent = "פורסם ✅ קופץ בבוט ובאפליקציה";
 }
 function register(){
   const phone = document.getElementById("r-phone").value.replace(/[\s\-()]/g, "");
