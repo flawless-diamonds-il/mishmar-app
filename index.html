@@ -259,8 +259,14 @@ nav .plus svg{width:22px;height:22px}
       <select id="r-role"><option value="guard">מאבטח</option><option value="company">חברת אבטחה</option></select>
       <label>שם מלא / שם חברה</label><input id="r-name">
       <label>מספר טלפון</label><input id="r-phone" inputmode="tel" placeholder="05X-XXXXXXX">
+      <div class="meta" style="margin-top:10px">📜 תנאי שימוש (גרסה 1.0): גרסת בטא · פיילוט ניסיוני, השירות כמות שהוא ללא אחריות משפטית. אין התחייבות למציאת עבודה. תקלה בבוט — אין אחריות ואין החזר. קבלה רק בפנייה בפרטי.</div>
+      <button class="price-row" onclick="choosePlan('terms')"><div class="pl">📄 תנאים מלאים (PDF בבוט)<small>לפני ההרשמה</small></div><span class="chev">‹</span></button>
+      <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-weight:600">
+        <input type="checkbox" id="r-terms" style="width:20px;height:20px;margin-top:2px">
+        <span>✅ קראתי ואני מאשר את תנאי השימוש</span>
+      </label>
       <div class="err" id="r-err"></div>
-      <button class="primary" onclick="register()">הירשם</button>
+      <button class="primary" id="r-btn" onclick="register()" disabled style="opacity:.45">הירשם</button>
       <div class="meta">הרשמה קצרה: שם וטלפון בלבד. בבוט אפשר גם שיתוף מספר מאומת.</div>
     </div>
     <div class="form-card">
@@ -303,7 +309,7 @@ nav .plus svg{width:22px;height:22px}
       <div class="meta">👆 לחצו על מסלול להזמנה בבוט — שלחו טקסט/תמונה, שלמו בביט ושלחו צילום מסך לאישור 📸</div>
     </div>
     <div class="form-card">
-      <div class="title">📝 הערות</div>
+      <div class="title">📜 תנאי שימוש · גרסה 1.0</div>
       <div class="meta">גרסת בטא · פיילוט ניסיוני. השירות ניתן כמות שהוא, ללא אחריות משפטית מכל סוג. השירות מיועד לאנשים פרטיים. לצורך קבלת קבלה על תשלום יש לפנות בפרטי בלבד — בגרסת הבטא לא יופקו/יקפצו קבלות אוטומטית. אין חיוב/התחייבות על מציאת עבודה — התשלום הוא על השימוש בשירות בלבד, ללא הבטחת משמרת/עבודה. במקרה של תקלה בבוט/בשירות אין אחריות ואין החזר תשלום.</div>
     </div>
   </section>
@@ -647,14 +653,25 @@ function publish(){
   if (toBot({type: "publish", text, notes}))
     document.getElementById("p-msg").textContent = "פורסם ✅ קופץ בבוט ובאפליקציה";
 }
+document.getElementById("r-terms").addEventListener("change", e => {
+  const b = document.getElementById("r-btn");
+  b.disabled = !e.target.checked; b.style.opacity = e.target.checked ? 1 : .45;
+});
 function register(){
+  const err0 = document.getElementById("r-err");
+  if (!document.getElementById("r-terms").checked) {
+    err0.className = "err"; err0.textContent = "בלי אישור תנאי שימוש — אין הרשמה."; return;
+  }
   const phone = document.getElementById("r-phone").value.replace(/[\s\-()]/g, "");
   const ok = /^(?:\+972|972|0)(5\d|7[2-9]|2|3|4|8|9)\d{7}$/.test(phone);
   const err = document.getElementById("r-err");
   if (!ok) { err.className = "err"; err.textContent = "מספר טלפון ישראלי לא תקין."; return; }
   const name = document.getElementById("r-name").value.trim();
   const area = areaInput.value.trim();
-  if (toBot({type: "register", role: document.getElementById("r-role").value, name, phone, area})) {
+  if (toBot({type: "register", role: document.getElementById("r-role").value, name, phone, area,
+             terms_accepted: true, terms_version: "1.0"})) {
+    localStorage.setItem("mishmar_terms_version", "1.0");
+    localStorage.setItem("mishmar_terms_accepted_at", Date.now());
     if (!localStorage.getItem("mishmar_registered_at"))
       localStorage.setItem("mishmar_registered_at", Date.now());
     paintTrial();
@@ -662,7 +679,7 @@ function register(){
                 document.getElementById("greet-name").textContent = name.split(" ")[0]; }
     if (area) { areaInput.value = area; localStorage.setItem("mishmar_area", area); paintArea();
 document.getElementById("a-area").value = areaInput.value; }
-    err.className = "err ok"; err.textContent = "נרשמת ✅";
+    err.className = "err ok"; err.textContent = "ממשיך בבוט — אישור תנאים והשלמת הרשמה 📜";
   }
 }
 </script>
