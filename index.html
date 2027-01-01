@@ -194,11 +194,7 @@ nav .plus svg{width:22px;height:22px}
 
     <div class="feed" id="feed"><div class="empty">טוען משמרות…</div></div>
 
-    <div class="card ad">
-      <div style="font-size:22px">📌</div>
-      <div class="title">לוח מודעות — חברות אבטחה</div>
-      <div class="meta">פרסום לחברת אבטחה בתשלום, באישור המנהל.<br>לפרטים כתבו לבוט: פרסומת</div>
-    </div>
+    <div id="ads-slot"></div>
   </section>
 
   <section id="tab-publish">
@@ -260,6 +256,17 @@ nav .plus svg{width:22px;height:22px}
       <div class="meta">🎁 14 ימי ניסיון חינם מההרשמה. אחריהם כפתור ״אני בא״ נחסם עד תשלום מנוי.</div>
       <div class="meta" id="trial-line"></div>
       <div class="meta">תשלום בביט דרך הבוט: לחצו ״מנוי בביט״, שלמו, לחצו ״שילמתי״ ושלחו צילום מסך של התשלום 📸 — המנוי יופעל והכפתור ייפתח אחרי אישור.</div>
+      <div class="title" style="margin-top:14px">📌 מודעה קבועה — חברת אבטחה</div>
+      <div class="meta">המודעה מוצגת קבוע באפליקציה ונשלחת למאבטחים בבוט.</div>
+      <div class="price-row">
+        <div class="pl">📌 מודעה קבועה חודש<small>30 ימים · באפליקציה ובבוט</small></div>
+        <div class="pay"><span class="per">לחודש</span><span class="num">199</span><span class="cur">₪</span></div>
+      </div>
+      <div class="price-row">
+        <div class="pl">📌 מודעה קבועה שבוע<small>7 ימים · באפליקציה ובבוט</small></div>
+        <div class="pay"><span class="per">לשבוע</span><span class="num">79</span><span class="cur">₪</span></div>
+      </div>
+      <div class="meta">להזמנה כתבו לבוט: מודעה קבועה — שלחו טקסט/תמונה, שלמו בביט ושלחו צילום מסך לאישור 📸</div>
     </div>
   </section>
 </div>
@@ -291,7 +298,7 @@ nav .plus svg{width:22px;height:22px}
 <script>
 const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); }
-let shifts = [], filter = "all", maxKm = 0;
+let shifts = [], companyAds = [], filter = "all", maxKm = 0;
 const savedMarks = new Set(JSON.parse(localStorage.getItem("mishmar_saved") || "[]"));
 const sentCome = new Set();
 
@@ -433,9 +440,24 @@ function render(){
   }
   feed.innerHTML = list.map(cardHtml).join("");
 }
+function renderAds(){
+  const slot = document.getElementById("ads-slot");
+  const now = Date.now()/1000;
+  const live = companyAds.filter(a => !a.expires_at || a.expires_at > now);
+  if (!live.length) {
+    slot.innerHTML = `<div class="card ad"><div style="font-size:22px">📌</div>
+      <div class="title">מודעה קבועה — חברות אבטחה</div>
+      <div class="meta">שבוע 79 ₪ · חודש 199 ₪<br>מוצגת קבוע כאן ונשלחת למאבטחים בבוט.<br>להזמנה כתבו לבוט: מודעה קבועה</div></div>`;
+    return;
+  }
+  slot.innerHTML = live.map(a => `<div class="card ad">
+    <div style="font-size:22px">📌</div>
+    <div class="title">${esc(a.company || "חברת אבטחה")}</div>
+    <div class="meta">${esc(a.text || "")}</div></div>`).join("");
+}
 function loadShifts(){
-  fetch("shifts.json?t=" + Date.now()).then(r => r.json()).then(d => { shifts = d.shifts || []; render(); })
-    .catch(() => { shifts = []; render(); });
+  fetch("shifts.json?t=" + Date.now()).then(r => r.json()).then(d => { shifts = d.shifts || []; companyAds = d.ads || []; render(); renderAds(); })
+    .catch(() => { shifts = []; companyAds = []; render(); renderAds(); });
 }
 loadShifts();
 setInterval(loadShifts, 30000); // fresh feed; also 2-min sinking / 24h removal, live
