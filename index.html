@@ -215,6 +215,26 @@ nav .plus svg{width:22px;height:22px}
     <div id="ads-slot"></div>
   </section>
 
+  <section id="tab-available">
+    <div class="greet">
+      <h1>פנויים לשמירה</h1>
+      <div class="sub">מאבטחים שמחפשים עבודה עכשיו — חברות פונות בוואטסאפ.</div>
+    </div>
+    <div class="form-card">
+      <div class="title">🟢 פרסם שאני פנוי</div>
+      <div class="meta">אזור · חמוש/לא חמוש · מתי. בתוקף עד סוף היום. המספר לא מוצג בכרטיס — חברות פונות בוואטסאפ דרך הבוט.<br>🎁 חינם 5 ימים מההרשמה, אחר כך מנויים משלמים בלבד ⭐</div>
+      <label>אזור / עיר</label><input id="a-area" placeholder="לדוגמה: ירושלים">
+      <label>חמוש?</label>
+      <select id="a-armed"><option>לא חמוש</option><option>חמוש</option><option>בודק ביטחוני</option></select>
+      <label>מתי</label>
+      <select id="a-when"><option value="now">🟢 עכשיו</option><option value="today">📅 היום</option><option value="night">🌙 הלילה</option></select>
+      <label>הערות (לא חובה)</label><input id="a-note" placeholder="לדוגמה: רכב, ניסיון במלונות">
+      <div class="err" id="a-err"></div>
+      <button class="primary" onclick="setAvailability()">🟢 אני פנוי — פרסם</button>
+    </div>
+    <div class="feed" id="avail-feed"><div class="empty">טוען פנויים…</div></div>
+  </section>
+
   <section id="tab-myshifts">
     <div class="greet">
       <h1>המשמרות שלי</h1>
@@ -270,15 +290,9 @@ nav .plus svg{width:22px;height:22px}
       <div class="meta">הרשמה קצרה: שם וטלפון בלבד. בבוט אפשר גם שיתוף מספר מאומת.</div>
     </div>
     <div class="form-card">
-      <div class="title">🟢 אני זמין לשמירה באזור זה</div>
-      <div class="meta">סמן זמינות — משמרת באזור שלך תקפוץ אליך ראשון. בתוקף עד סוף היום.</div>
-      <label>אזור / עיר</label><input id="a-area" placeholder="לדוגמה: ירושלים">
-      <label>חמוש?</label>
-      <select id="a-armed"><option>לא חמוש</option><option>חמוש</option></select>
-      <label>מתי</label>
-      <select id="a-when"><option value="now">🟢 עכשיו</option><option value="today">📅 היום</option></select>
-      <div class="err" id="a-err"></div>
-      <button class="primary" onclick="setAvailability()">🟢 אני זמין</button>
+      <div class="title">🟢 פנוי לשמירה / מחפש עבודה</div>
+      <div class="meta">פרסם את עצמך בפינה — חברות פונות בוואטסאפ. חינם 5 ימים מההרשמה, אחר כך מנוי ⭐</div>
+      <button class="primary" onclick="switchTab('available')">🟢 לפינת פנויים לשמירה</button>
     </div>
     <div class="form-card">
       <div class="title">🏷️ מחירון</div><div class="meta">גרסת בטא · פיילוט ניסיוני</div>
@@ -323,11 +337,11 @@ nav .plus svg{width:22px;height:22px}
     </svg>
     משמרות<span class="ndot"></span>
   </button>
-  <button data-tab="myshifts">
+  <button data-tab="available">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
-      <path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>
+      <circle cx="9" cy="8" r="3.4"/><path d="M2.8 20c1.2-3.2 3.5-4.8 6.2-4.8s5 1.6 6.2 4.8"/><path d="M16 5.2a3.4 3.4 0 0 1 0 5.6M18.4 15.4c1.4.7 2.4 2 3 4.6"/>
     </svg>
-    המשמרות שלי<span class="ndot"></span>
+    פנויים<span class="ndot"></span>
   </button>
   <button data-tab="publish">
     <span class="plus">
@@ -336,6 +350,12 @@ nav .plus svg{width:22px;height:22px}
       </svg>
     </span>
     פרסם<span class="ndot"></span>
+  </button>
+  <button data-tab="myshifts">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+      <path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>
+    </svg>
+    המשמרות שלי<span class="ndot"></span>
   </button>
   <button data-tab="profile">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
@@ -348,7 +368,7 @@ nav .plus svg{width:22px;height:22px}
 <script>
 const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); }
-let shifts = [], companyAds = [], filter = "all", maxKm = 0;
+let shifts = [], companyAds = [], availableGuards = [], filter = "all", maxKm = 0;
 const savedMarks = new Set(JSON.parse(localStorage.getItem("mishmar_saved") || "[]"));
 let myShifts = [];
 try { myShifts = JSON.parse(localStorage.getItem("mishmar_my_shifts") || "[]"); } catch(e) { myShifts = []; }
@@ -593,9 +613,40 @@ function renderAds(){
     <div class="title">${esc(a.company || "חברת אבטחה")}</div>
     <div class="meta">${esc(a.text || "")}</div></div>`).join("");
 }
+function availWhen(w){ return w === "now" ? "🟢 עכשיו" : w === "night" ? "🌙 הלילה" : "📅 היום"; }
+function renderAvailable(){
+  const feed = document.getElementById("avail-feed");
+  if (!feed) return;
+  const now = Date.now()/1000;
+  const list = availableGuards.filter(a => !a.until_ts || a.until_ts >= now)
+    .sort((x, y) => (y.created_at || 0) - (x.created_at || 0));
+  if (!list.length) {
+    feed.innerHTML = '<div class="empty"><div class="big">🟢</div>אין פנויים כרגע.<br>מאבטח? פרסם את עצמך למעלה — חינם 5 ימים מההרשמה.</div>';
+    return;
+  }
+  feed.innerHTML = list.map(a => `
+  <div class="card">
+    <span class="badge taken">${availWhen(a.when)}</span>
+    <div class="title-row"><div class="title">🟢 פנוי לשמירה · ${esc(a.name || "מאבטח")}</div></div>
+    <div class="meta"><div class="line">${IC.pin}<span>${esc([a.area, a.armed].filter(Boolean).join(" · "))}</span></div></div>
+    ${a.note ? `<div class="raw">📝 ${esc(a.note)}</div>` : ""}
+    ${publishedText(a) ? `<div class="raw">${esc(publishedText(a))} · בתוקף עד סוף היום</div>` : ""}
+    <div class="btn-row">
+      <button class="come" onclick="contactAvail(${a.id})">💬 צור קשר בוואטסאפ</button>
+    </div>
+    <div class="meta">לחברות אבטחה רשומות — דרך הבוט, המספר לא מוצג כאן.</div>
+  </div>`).join("");
+}
+function contactAvail(id){ openBot("avail_" + id); }
+function switchTab(tab){
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x.dataset.tab === tab));
+  document.querySelectorAll("section").forEach(x => x.classList.remove("on"));
+  document.getElementById("tab-" + tab).classList.add("on");
+  window.scrollTo(0, 0);
+}
 function loadShifts(){
-  fetch("shifts.json?t=" + Date.now()).then(r => r.json()).then(d => { shifts = d.shifts || []; companyAds = d.ads || []; render(); renderAds(); renderMy(); })
-    .catch(() => { shifts = []; companyAds = []; render(); renderAds(); renderMy(); });
+  fetch("shifts.json?t=" + Date.now()).then(r => r.json()).then(d => { shifts = d.shifts || []; companyAds = d.ads || []; availableGuards = d.available || []; render(); renderAds(); renderMy(); renderAvailable(); })
+    .catch(() => { shifts = []; companyAds = []; availableGuards = []; render(); renderAds(); renderMy(); renderAvailable(); });
 }
 loadShifts();
 setInterval(loadShifts, 30000); // fresh feed; also 2-min sinking / 24h removal, live
@@ -675,10 +726,11 @@ function setAvailability(){
   const area = document.getElementById("a-area").value.trim() || areaInput.value.trim();
   const err = document.getElementById("a-err");
   if (!area) { err.className = "err"; err.textContent = "חסר אזור."; return; }
-  if (toBot({type: "availability", area,
-             armed: document.getElementById("a-armed").value,
-             when: document.getElementById("a-when").value})) {
-    err.className = "err ok"; err.textContent = "🟢 סומנת זמין ב" + area + " עד סוף היום.";
+  if (toBot({type: "avail", a: area,
+             r: document.getElementById("a-armed").value,
+             w: document.getElementById("a-when").value,
+             n: document.getElementById("a-note").value.trim()})) {
+    err.className = "err ok"; err.textContent = "🟢 ממשיך בבוט — פורסמת בפינה עד סוף היום (חינם 5 ימים מההרשמה, אחר כך מנוי).";
   }
 }
 function publish(){
