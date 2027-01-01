@@ -70,6 +70,9 @@ body{background:#fff;color:var(--navy);font-family:"Heebo",-apple-system,"Segoe 
 .badge.urgent{background:#fde8d7;color:#d95f16}
 .badge.night{background:var(--navy2);color:#fff}
 .badge.day{background:#d9eafb;color:var(--navy)}
+.badge.taken{background:#e7f4ec;color:var(--green-d)}
+.card.taken{opacity:.78}
+.come.taken{background:#e7f4ec;color:var(--green-d);cursor:default}
 .title-row{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-top:7px}
 .title{font-size:19px;font-weight:800;letter-spacing:-.2px;line-height:1.25}
 .pay{flex:0 0 auto;display:flex;align-items:baseline;gap:3px;color:var(--navy);direction:ltr}
@@ -255,6 +258,7 @@ nav .plus svg{width:22px;height:22px}
       </div>
       <div class="meta">🎁 14 ימי ניסיון חינם מההרשמה. אחריהם כפתור ״אני בא״ נחסם עד תשלום מנוי.</div>
       <div class="meta" id="trial-line"></div>
+      <button class="primary" onclick="upgrade()">⭐ שדרוג</button>
       <div class="meta">תשלום בביט דרך הבוט: לחצו ״מנוי בביט״, שלמו, לחצו ״שילמתי״ ושלחו צילום מסך של התשלום 📸 — המנוי יופעל והכפתור ייפתח אחרי אישור.</div>
       <div class="title" style="margin-top:14px">📌 מודעה קבועה — חברת אבטחה</div>
       <div class="meta">המודעה מוצגת קבוע באפליקציה ונשלחת למאבטחים בבוט.</div>
@@ -386,7 +390,9 @@ const IC = {
   person: '<svg viewBox="0 0 24 24" fill="none" stroke="#5b6b7a" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c1.4-3.6 4.2-5.4 7.5-5.4s6.1 1.8 7.5 5.4"/></svg>',
   bookmark: '<svg viewBox="0 0 24 24" fill="none"><path d="M7 3.5h10a1 1 0 0 1 1 1V21l-6-4.2L6 21V4.5a1 1 0 0 1 1-1Z" stroke="#102a43" stroke-width="1.8" stroke-linejoin="round"/></svg>'
 };
+function isTaken(s){ return s.status === "נלקחה" || s.status === "נתפס"; }
 function badgeHtml(s){
+  if (s.status === "נלקחה" || s.status === "נתפס") return '<span class="badge taken">✅ ' + esc(s.status) + '</span>';
   if (s.urgent) return '<span class="badge urgent">🔥 דחוף · מאבטח עכשיו</span>';
   if (isNight(s)) return '<span class="badge night">🌙 משמרת לילה</span>';
   return '<span class="badge day">☀️ משמרת יום</span>';
@@ -399,7 +405,7 @@ function cardHtml(s){
   const company = s.company || s.company_name || "";
   const need = [s.armed, s.urgent ? "כניסה מיידית" : ""].filter(Boolean).join(" · ");
   return `
-  <div class="card ${s.urgent ? "urgent" : ""}">
+  <div class="card ${s.urgent && !isTaken(s) ? "urgent" : ""} ${isTaken(s) ? "taken" : ""}">
     ${badgeHtml(s)}
     <div class="title-row">
       <div class="title">${esc(title)}</div>
@@ -416,7 +422,9 @@ function cardHtml(s){
     </div>
     ${s.raw_text && !s.title ? `<div class="raw">${esc(s.raw_text)}</div>` : ""}
     <div class="btn-row">
-      <button class="come ${sentCome.has(s.id) ? "sent" : ""}" onclick="come(${s.id}, this)">${sentCome.has(s.id) ? "נשלח למפרסם ✓" : "אני בא ←"}</button>
+      ${isTaken(s)
+        ? `<button class="come taken" disabled>✅ ${esc(s.status)}</button>`
+        : `<button class="come ${sentCome.has(s.id) ? "sent" : ""}" onclick="come(${s.id}, this)">${sentCome.has(s.id) ? "נשלח למפרסם ✓" : "אני בא ←"}</button>`}
       <button class="bookmark ${savedMarks.has(s.id) ? "saved" : ""}" onclick="toggleSave(${s.id}, this)" aria-label="שמור">${IC.bookmark}</button>
     </div>
     ${agoText(s) ? `<div class="posted"><span class="dot"></span>${agoText(s)}</div>` : ""}
@@ -494,6 +502,9 @@ function toBot(text){
   if (tg && tg.sendData) { tg.sendData(JSON.stringify(text)); return true; }
   alert("פתח דרך בוט הטלגרם @MishmarIL_bot");
   return false;
+}
+function upgrade(){
+  if (toBot({type: "upgrade"})) alert("⭐ כרטיס השדרוג נשלח אליך בבוט — בחר מסלול, שלם בביט ושלח צילום מסך 📸");
 }
 function come(id, btn){
   if (sentCome.has(id)) return;
