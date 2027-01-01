@@ -254,10 +254,12 @@ nav .plus svg{width:22px;height:22px}
         <div class="pay"><span class="per">לחודש</span><span class="num">49</span><span class="cur">₪</span></div>
       </div>
       <div class="price-row">
-        <div class="pl">🛡️ שבוע ניסיון <span class="badge trial">למתלבטים</span><small>7 ימים · לנסות בלי להתחייב</small></div>
+        <div class="pl">🛡️ מנוי שבועי <span class="badge trial">למתלבטים</span><small>7 ימים · לנסות בלי להתחייב</small></div>
         <div class="pay"><span class="per">לשבוע</span><span class="num">25</span><span class="cur">₪</span></div>
       </div>
-      <div class="meta">תשלום בביט דרך הבוט: לחצו ״מנוי בביט״, שלמו, ולחצו ״שילמתי״ — המנוי יופעל אחרי אישור.</div>
+      <div class="meta">🎁 14 ימי ניסיון חינם מההרשמה. אחריהם כפתור ״אני בא״ נחסם עד תשלום מנוי.</div>
+      <div class="meta" id="trial-line"></div>
+      <div class="meta">תשלום בביט דרך הבוט: לחצו ״מנוי בביט״, שלמו, לחצו ״שילמתי״ ושלחו צילום מסך של התשלום 📸 — המנוי יופעל והכפתור ייפתח אחרי אישור.</div>
     </div>
   </section>
 </div>
@@ -304,6 +306,17 @@ function paintArea(){
 }
 paintArea();
 document.getElementById("a-area").value = areaInput.value;
+/* 14-day free trial (local estimate; bot is source of truth) */
+function paintTrial(){
+  const el = document.getElementById("trial-line");
+  const reg = +localStorage.getItem("mishmar_registered_at") || 0;
+  if (!reg) { el.textContent = ""; return; }
+  const left = Math.ceil((reg + 14*864e5 - Date.now()) / 864e5);
+  el.textContent = left > 0
+    ? "🎁 נשארו לך " + left + " ימי ניסיון חינם."
+    : "⛔ הניסיון החינם נגמר — ״אני בא״ חסום עד תשלום מנוי בביט בבוט + צילום מסך.";
+}
+paintTrial();
 document.getElementById("loc-btn").onclick = () => {
   const box = document.getElementById("area-edit");
   box.classList.toggle("open");
@@ -493,6 +506,9 @@ function register(){
   const name = document.getElementById("r-name").value.trim();
   const area = document.getElementById("r-area").value.trim();
   if (toBot({type: "register", role: document.getElementById("r-role").value, name, phone, area})) {
+    if (!localStorage.getItem("mishmar_registered_at"))
+      localStorage.setItem("mishmar_registered_at", Date.now());
+    paintTrial();
     if (name) { localStorage.setItem("mishmar_name", name.split(" ")[0]);
                 document.getElementById("greet-name").textContent = name.split(" ")[0]; }
     if (area) { areaInput.value = area; localStorage.setItem("mishmar_area", area); paintArea();
