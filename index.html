@@ -54,6 +54,14 @@ section{display:none}section.on{display:block}
     <button class="chip" data-f="today">היום</button>
     <button class="chip" data-f="armed">חמוש</button>
   </div>
+  <input id="my-area" placeholder="📍 האזור שלך (לדוגמה: ירושלים) — למרחק וסינון">
+  <div class="chips" id="dist-chips">
+    <button class="chip on" data-km="0">הכל</button>
+    <button class="chip" data-km="5">עד 5 ק״מ</button>
+    <button class="chip" data-km="10">עד 10 ק״מ</button>
+    <button class="chip" data-km="20">עד 20 ק״מ</button>
+    <button class="chip" data-km="50">עד 50 ק״מ</button>
+  </div>
   <div id="feed"><div class="empty">טוען משמרות…</div></div>
   <div class="card ad">
     <div style="font-size:22px">📌</div>
@@ -104,15 +112,40 @@ section{display:none}section.on{display:block}
 <script>
 const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); }
-let shifts = [], filter = "all";
+let shifts = [], filter = "all", maxKm = 0;
+const CITY_COORDS = {"ירושלים": [31.7683, 35.2137], "תל אביב": [32.0853, 34.7818], "יפו": [32.05, 34.75], "רמת גן": [32.0684, 34.8248], "גבעתיים": [32.0716, 34.8107], "בני ברק": [32.0849, 34.8338], "חולון": [32.0117, 34.7748], "בת ים": [32.0237, 34.7506], "ראשון לציון": [31.973, 34.7925], "פתח תקווה": [32.084, 34.8878], "הרצליה": [32.1663, 34.8433], "רעננה": [32.1837, 34.8708], "כפר סבא": [32.175, 34.9069], "הוד השרון": [32.15, 34.8833], "נתניה": [32.3215, 34.8532], "חדרה": [32.434, 34.9197], "חיפה": [32.794, 34.9896], "קריות": [32.8456, 35.0708], "עכו": [32.9275, 35.0818], "נהריה": [33.0059, 35.0981], "טבריה": [32.7948, 35.5312], "נצרת": [32.6996, 35.3035], "עפולה": [32.6081, 35.2892], "באר שבע": [31.2518, 34.7913], "אשדוד": [31.8044, 34.6553], "אשקלון": [31.6688, 34.5743], "רחובות": [31.8928, 34.8113], "נס ציונה": [31.93, 34.7988], "יבנה": [31.8781, 34.7397], "לוד": [31.9515, 34.8953], "רמלה": [31.9275, 34.8625], "מודיעין": [31.8969, 35.0104], "בית שמש": [31.7514, 34.9885], "מעלה אדומים": [31.7774, 35.2982], "גוש עציון": [31.65, 35.1167], "אפרת": [31.6572, 35.1503], "אריאל": [32.1061, 35.1705], "אלעד": [32.0519, 34.9511], "ראש העין": [32.0956, 34.9569], "שהם": [31.9979, 34.9447], "אילת": [29.5577, 34.9519], "דימונה": [31.07, 35.0333], "ערד": [31.2615, 35.213], "שדרות": [31.525, 34.5953], "נתיבות": [31.422, 34.5888], "אופקים": [31.315, 34.6203], "קריית גת": [31.61, 34.7642], "ביתר עילית": [31.6969, 35.1169], "מבשרת ציון": [31.8025, 35.1553], "גבעת זאב": [31.8625, 35.1681], "פסגת זאב": [31.82, 35.24], "רמות": [31.81, 35.19], "גילה": [31.722, 35.185], "הר חומה": [31.715, 35.225], "מלחה": [31.75, 35.19], "תלפיות": [31.75, 35.215], "מרכז": [32.08, 34.8], "גוש דן": [32.08, 34.82], "שפלה": [31.9, 34.8], "שרון": [32.2, 34.87], "צפון": [32.8, 35.3], "דרום": [31.25, 34.8]};
+function myCoords(){
+  const t = document.getElementById("my-area").value.trim();
+  let best = null;
+  for (const name in CITY_COORDS) if (t.includes(name) && (!best || name.length > best.length)) best = name;
+  return best ? CITY_COORDS[best] : null;
+}
+function kmFromMe(s){
+  const a = myCoords();
+  if (!a || s.lat == null) return null;
+  const rad = d => d * Math.PI / 180;
+  const h = Math.sin(rad(s.lat-a[0])/2)**2 + Math.cos(rad(a[0]))*Math.cos(rad(s.lat))*Math.sin(rad(s.lon-a[1])/2)**2;
+  return Math.round(6371 * 2 * Math.asin(Math.sqrt(h)));
+}
+function ordered(list){
+  // fresh (<=2 min) on top newest first; then sunk ads; >24h removed
+  const now = Date.now()/1000;
+  return list.filter(s => now - (s.bumped_at || s.created_at || now) <= 24*3600)
+    .sort((a,b) => {
+      const ta = a.bumped_at || a.created_at || 0, tb = b.bumped_at || b.created_at || 0;
+      const fa = now - ta <= 120, fb = now - tb <= 120;
+      return (fb - fa) || (tb - ta);
+    });
+}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function render(){
   const feed = document.getElementById("feed");
-  let list = shifts.filter(s =>
+  let list = ordered(shifts).filter(s =>
     filter==="all" ? true :
     filter==="urgent" ? s.urgent :
     filter==="today" ? (s.date_text||"").includes("היום") || (s.date_text||"").includes("הלילה") :
     (s.armed||"") === "חמוש");
+  if (maxKm) list = list.filter(s => { const km = kmFromMe(s); return km !== null && km <= maxKm; });
   if (!list.length) {
     feed.innerHTML = '<div class="empty">אין משמרות פתוחות כרגע.<br>עקוב אחרי הבוט — נעדכן כשיגיעו 🔔</div>';
     return;
@@ -124,15 +157,27 @@ function render(){
       ${s.pay?`<div class="pay">${esc(s.pay)}₪ <small>לשעה</small></div>`:""}</div>
       <div class="meta">${esc([s.city,s.date_text,s.hours,s.armed].filter(Boolean).join(" · "))}</div>
       ${s.raw_text && !s.title ? `<div class="meta">${esc(s.raw_text)}</div>`:""}
-      <div style="margin-top:12px"><button class="come" onclick="come(${s.id})">⚡ אני בא</button></div>
+      ${kmFromMe(s) !== null ? `<div class="meta">📍 כ־${kmFromMe(s)} ק״מ ממך</div>`:""}
+      <div style="margin-top:12px;display:flex;gap:8px">
+        <button class="come" onclick="come(${s.id})">⚡ אני בא</button>
+        ${s.waze_url ? `<a class="come" style="text-align:center;text-decoration:none;flex:0 0 110px" href="${esc(s.waze_url)}" target="_blank">🧭 ווייז</a>`:""}
+      </div>
     </div>`).join("");
 }
 fetch("shifts.json?t=" + Date.now()).then(r=>r.json()).then(d=>{shifts=d.shifts||[];render()})
   .catch(()=>{shifts=[];render()});
-document.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{
-  document.querySelectorAll(".chip").forEach(x=>x.classList.remove("on"));
+document.querySelectorAll(".chip[data-f]").forEach(c=>c.onclick=()=>{
+  document.querySelectorAll(".chip[data-f]").forEach(x=>x.classList.remove("on"));
   c.classList.add("on"); filter=c.dataset.f; render();
 });
+document.querySelectorAll("#dist-chips .chip").forEach(c=>c.onclick=()=>{
+  document.querySelectorAll("#dist-chips .chip").forEach(x=>x.classList.remove("on"));
+  c.classList.add("on"); maxKm=+c.dataset.km; render();
+});
+const areaInput = document.getElementById("my-area");
+areaInput.value = localStorage.getItem("mishmar_area") || "";
+areaInput.oninput = ()=>{ localStorage.setItem("mishmar_area", areaInput.value); render(); };
+setInterval(render, 30000); // sinking after 2 min / 24h removal, live
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
   document.querySelectorAll("nav button").forEach(x=>x.classList.remove("on"));
   b.classList.add("on");
