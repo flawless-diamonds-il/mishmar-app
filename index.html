@@ -649,6 +649,16 @@ function choosePlan(param){ openBot(param); }
 function upgrade(){ openBot("upgrade"); }
 function come(id, btn){
   if (sentCome.has(id)) return;
+  /* Unregistered (or trial/subscription expired locally): viewing is
+     free, connecting is not. Go straight to the bot — it pops
+     ⭐ שדרוג / registration immediately, opens no WhatsApp, and does
+     not mark the shift as sent. Bot is source of truth: a guard
+     registered in the bot still connects there as usual. */
+  const t = timerEnd();
+  const locallyActive = !!(localStorage.getItem("mishmar_registered_at") ||
+                           localStorage.getItem("mishmar_subscription_until")) &&
+                        (!t || t.end > Date.now());
+  if (!locallyActive) { toBot({type: "come", shift_id: id}); return; }
   if (toBot({type: "come", shift_id: id})) {
     sentCome.add(id);
     const s = shifts.find(x => x.id === id) || {};
