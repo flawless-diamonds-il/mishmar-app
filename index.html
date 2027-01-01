@@ -135,6 +135,10 @@ button.card.ad:active{background:#eef7f1}
 .err{color:#b3261e;font-size:13px;min-height:18px;margin-top:8px}
 .ok{color:var(--green-d)}
 
+.badge.longterm{background:#e9f6ee;color:var(--green-d)}
+.my-status{font-size:12.5px;font-weight:700;color:var(--green-d);margin-top:6px}
+.my-date{font-size:11.5px;color:var(--gray2);margin-top:2px}
+
 /* ===== bottom nav ===== */
 nav{position:fixed;bottom:0;right:0;left:0;background:#fff;border-top:1px solid #eef1f3;
   box-shadow:0 -6px 20px rgba(16,42,67,.05);display:flex;align-items:flex-end;
@@ -206,6 +210,20 @@ nav .plus svg{width:22px;height:22px}
     <div id="ads-slot"></div>
   </section>
 
+  <section id="tab-myshifts">
+    <div class="greet">
+      <h1>המשמרות שלי</h1>
+      <div class="sub">משמרות שלחצת עליהן ״אני בא״ — סטטוס ותאריך.</div>
+    </div>
+    <div class="feed" id="my-feed"></div>
+    <div class="form-card">
+      <div class="title">⭐ מתי חייבים מנוי?</div>
+      <div class="meta">מי שלקח יותר ממשמרת אחת בשבוע, או משרה לטווח ארוך (חודש לפחות) — חייב מנוי כדי לקחת משרות נוספות. מודעה לחודש שלם נשארת באוויר 30 יום; משמרת יומית 24 שעות.</div>
+      <button class="primary" onclick="openBot('myshifts')">📋 המשמרות שלי בבוט</button>
+      <button class="primary" onclick="upgrade()">⭐ שדרוג</button>
+    </div>
+  </section>
+
   <section id="tab-publish">
     <div class="greet">
       <h1>פרסום משמרת</h1>
@@ -263,6 +281,7 @@ nav .plus svg{width:22px;height:22px}
         <div class="pay"><span class="per">לשבוע</span><span class="num">25</span><span class="cur">₪</span></div><span class="chev">‹</span>
       </button>
       <div class="meta">🎁 14 ימי ניסיון חינם מההרשמה. אחריהם כפתור ״אני בא״ נחסם עד תשלום מנוי.</div>
+      <div class="meta">⭐ מי שלקח יותר ממשמרת אחת בשבוע, או משרה לטווח ארוך (חודש לפחות) — חייב מנוי כדי לקחת משרות נוספות.</div>
       <div class="meta" id="trial-line"></div>
       <button class="primary" onclick="upgrade()">⭐ שדרוג</button>
       <div class="meta">👆 לחצו על מסלול — ייפתח הבוט לתשלום בביט. אחרי התשלום לחצו ״שילמתי״ ושלחו צילום מסך 📸 — המנוי יופעל והכפתור ייפתח אחרי אישור.</div>
@@ -293,6 +312,12 @@ nav .plus svg{width:22px;height:22px}
     </svg>
     משמרות<span class="ndot"></span>
   </button>
+  <button data-tab="myshifts">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+      <path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>
+    </svg>
+    המשמרות שלי<span class="ndot"></span>
+  </button>
   <button data-tab="publish">
     <span class="plus">
       <svg viewBox="0 0 24 24" fill="none" stroke="#2e9e5b" stroke-width="2.4" stroke-linecap="round">
@@ -314,7 +339,9 @@ const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); }
 let shifts = [], companyAds = [], filter = "all", maxKm = 0;
 const savedMarks = new Set(JSON.parse(localStorage.getItem("mishmar_saved") || "[]"));
-const sentCome = new Set();
+let myShifts = [];
+try { myShifts = JSON.parse(localStorage.getItem("mishmar_my_shifts") || "[]"); } catch(e) { myShifts = []; }
+const sentCome = new Set(myShifts.map(m => m.id));
 
 /* greeting name + area */
 const tgName = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name;
@@ -360,9 +387,9 @@ function kmFromMe(s){
   return Math.round(6371 * 2 * Math.asin(Math.sqrt(h)));
 }
 function ordered(list){
-  // fresh (<=2 min) on top newest first; then sunk ads; >24h removed
+  // fresh (<=2 min) on top; daily >24h removed, full-month ads after 30 days
   const now = Date.now()/1000;
-  return list.filter(s => now - (s.bumped_at || s.created_at || now) <= 24*3600)
+  return list.filter(s => now - (s.bumped_at || s.created_at || now) <= (s.long_term ? 30*86400 : 24*3600))
     .sort((a,b) => {
       const ta = a.bumped_at || a.created_at || 0, tb = b.bumped_at || b.created_at || 0;
       const fa = now - ta <= 120, fb = now - tb <= 120;
@@ -400,6 +427,7 @@ const IC = {
 function isTaken(s){ return s.status === "נלקחה" || s.status === "נתפס"; }
 function badgeHtml(s){
   if (s.status === "נלקחה" || s.status === "נתפס") return '<span class="badge taken">✅ ' + esc(s.status) + '</span>';
+  if (s.long_term) return '<span class="badge longterm">📌 לטווח ארוך · חודש לפחות</span>';
   if (s.urgent) return '<span class="badge urgent">🔥 דחוף · מאבטח עכשיו</span>';
   if (isNight(s)) return '<span class="badge night">🌙 משמרת לילה</span>';
   return '<span class="badge day">☀️ משמרת יום</span>';
@@ -455,6 +483,29 @@ function render(){
   }
   feed.innerHTML = list.map(cardHtml).join("");
 }
+function renderMy(){
+  const feed = document.getElementById("my-feed");
+  if (!feed) return;
+  if (!myShifts.length) {
+    feed.innerHTML = '<div class="empty"><div class="big">📋</div>עדיין לא לחצת ״אני בא״ על שום משמרת.<br>המשמרות שלך יופיעו כאן עם סטטוס ותאריך.</div>';
+    return;
+  }
+  feed.innerHTML = myShifts.slice().reverse().map(m => {
+    const live = shifts.find(s => s.id === m.id);
+    const status = live && isTaken(live) ? "✅ " + live.status : "⏳ נשלח למפרסם · עדכן בבוט אם לקחת";
+    const d = new Date(m.clicked_at);
+    const date = d.toLocaleDateString("he-IL", {day:"2-digit", month:"2-digit"}) + " " +
+                 d.toLocaleTimeString("he-IL", {hour:"2-digit", minute:"2-digit"});
+    return `<div class="card">
+      ${m.long_term ? '<span class="badge longterm">📌 לטווח ארוך · חודש לפחות</span>' : ""}
+      <div class="title-row"><div class="title">${esc(m.title || "משמרת אבטחה")}</div>
+      ${m.pay ? `<div class="pay"><span class="per">לשעה</span><span class="num">${esc(m.pay)}</span><span class="cur">₪</span></div>` : ""}</div>
+      <div class="meta">${esc([m.city, m.date_text, m.hours].filter(Boolean).join(" · "))}</div>
+      <div class="my-status">${esc(status)}</div>
+      <div class="my-date">📅 ${esc(date)} · MS-${String(m.id).padStart(4, "0")}</div>
+    </div>`;
+  }).join("");
+}
 function renderAds(){
   const slot = document.getElementById("ads-slot");
   const now = Date.now()/1000;
@@ -471,8 +522,8 @@ function renderAds(){
     <div class="meta">${esc(a.text || "")}</div></div>`).join("");
 }
 function loadShifts(){
-  fetch("shifts.json?t=" + Date.now()).then(r => r.json()).then(d => { shifts = d.shifts || []; companyAds = d.ads || []; render(); renderAds(); })
-    .catch(() => { shifts = []; companyAds = []; render(); renderAds(); });
+  fetch("shifts.json?t=" + Date.now()).then(r => r.json()).then(d => { shifts = d.shifts || []; companyAds = d.ads || []; render(); renderAds(); renderMy(); })
+    .catch(() => { shifts = []; companyAds = []; render(); renderAds(); renderMy(); });
 }
 loadShifts();
 setInterval(loadShifts, 30000); // fresh feed; also 2-min sinking / 24h removal, live
@@ -532,6 +583,13 @@ function come(id, btn){
   if (sentCome.has(id)) return;
   if (toBot({type: "come", shift_id: id})) {
     sentCome.add(id);
+    const s = shifts.find(x => x.id === id) || {};
+    myShifts.push({id, clicked_at: Date.now(),
+      title: s.title || (s.city ? "אבטחה ב" + s.city : "משמרת אבטחה"),
+      city: s.city || "", date_text: s.date_text || "", hours: s.hours || "",
+      pay: s.pay || "", long_term: s.long_term ? 1 : 0});
+    localStorage.setItem("mishmar_my_shifts", JSON.stringify(myShifts));
+    renderMy();
     if (btn) { btn.classList.add("sent"); btn.textContent = "נשלח למפרסם ✓"; }
   }
 }
