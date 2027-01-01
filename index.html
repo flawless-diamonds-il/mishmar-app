@@ -135,6 +135,12 @@ button.card.ad:active{background:#eef7f1}
 .err{color:#b3261e;font-size:13px;min-height:18px;margin-top:8px}
 .ok{color:var(--green-d)}
 
+.timer-card{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  background:#eef7f1;border:1px solid #cfe3d4;border-radius:999px;
+  padding:9px 16px;margin-top:14px;font-size:13.5px;font-weight:600;color:var(--green-d)}
+.timer-card .clock{font-variant-numeric:tabular-nums;direction:ltr;font-weight:800;
+  color:var(--navy);font-size:14.5px;letter-spacing:.2px;white-space:nowrap}
+.timer-card.expired{background:#fdf1ef;border-color:#f3d2cc;color:#b3261e}
 .badge.longterm{background:#e9f6ee;color:var(--green-d)}
 .my-status{font-size:12.5px;font-weight:700;color:var(--green-d);margin-top:6px}
 .my-date{font-size:11.5px;color:var(--gray2);margin-top:2px}
@@ -247,6 +253,10 @@ nav .plus svg{width:22px;height:22px}
       <h1>הפרופיל שלי</h1>
       <div class="sub">הרשמה עם מספר טלפון — ותקבל עדכונים על עבודות.</div><div class="sub" style="color:#2e9e5b;font-weight:600">גרסת בטא · פיילוט ניסיוני</div>
     </div>
+    <div class="timer-card" id="access-timer">
+      <span id="timer-label">⏱️ זמן נותר</span>
+      <span class="clock" id="timer-clock">--:--:--</span>
+    </div>
     <div class="form-card">
       <div class="title">הרשמה עם מספר טלפון</div>
       <label>אני</label>
@@ -354,17 +364,62 @@ function paintArea(){
 }
 paintArea();
 document.getElementById("a-area").value = areaInput.value;
-/* 14-day free trial (local estimate; bot is source of truth) */
-function paintTrial(){
-  const el = document.getElementById("trial-line");
+/* ⏱️ small live timer: subscription time left, else 14-day free-trial
+   time left (local estimate; bot is source of truth). A bot link may pass
+   ?sub_until=<epoch-ms> / ?trial_until=<epoch-ms> to sync the exact end. */
+(function syncTimerParams(){
+  const q = new URLSearchParams(location.search);
+  const sub = +q.get("sub_until") || 0, trial = +q.get("trial_until") || 0;
+  if (sub) localStorage.setItem("mishmar_subscription_until", sub);
+  if (trial) localStorage.setItem("mishmar_trial_until", trial);
+})();
+function timerEnd(){
+  const sub = +localStorage.getItem("mishmar_subscription_until") || 0;
+  if (sub > Date.now()) return {kind: "subscription", end: sub};
+  const trial = +localStorage.getItem("mishmar_trial_until") || 0;
+  if (trial) return {kind: "trial", end: trial};
   const reg = +localStorage.getItem("mishmar_registered_at") || 0;
-  if (!reg) { el.textContent = ""; return; }
-  const left = Math.ceil((reg + 14*864e5 - Date.now()) / 864e5);
-  el.textContent = left > 0
-    ? "🎁 נשארו לך " + left + " ימי ניסיון חינם."
-    : "⛔ הניסיון החינם נגמר — ״אני בא״ חסום עד תשלום מנוי בביט בבוט + צילום מסך.";
+  if (reg) return {kind: "trial", end: reg + 14*864e5};
+  if (sub) return {kind: "subscription", end: sub};
+  return null;
+}
+function fmtClock(ms){
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600),
+        m = Math.floor(s % 3600 / 60), sec = s % 60;
+  const p = n => String(n).padStart(2, "0");
+  return (d ? d + " ימים " : "") + p(h) + ":" + p(m) + ":" + p(sec);
+}
+function paintTrial(){
+  const card = document.getElementById("access-timer");
+  const label = document.getElementById("timer-label");
+  const clock = document.getElementById("timer-clock");
+  const el = document.getElementById("trial-line");
+  const t = timerEnd();
+  if (!t) {
+    card.classList.remove("expired");
+    label.textContent = "⏱️ הירשם — 14 ימי ניסיון חינם";
+    clock.textContent = "14 ימים";
+    el.textContent = "";
+    return;
+  }
+  const left = t.end - Date.now();
+  const name = t.kind === "subscription" ? "מנוי" : "ניסיון חינם";
+  if (left > 0) {
+    card.classList.remove("expired");
+    label.textContent = "⏱️ " + name + ": נשארו";
+    clock.textContent = fmtClock(left);
+    el.textContent = (t.kind === "subscription" ? "💳 מנוי פעיל: נשארו " : "🎁 נשארו לך ") +
+      fmtClock(left) + (t.kind === "subscription" ? "." : " של ניסיון חינם.");
+  } else {
+    card.classList.add("expired");
+    label.textContent = "⏱️ " + name + ": נגמר";
+    clock.textContent = "00:00:00";
+    el.textContent = "⛔ הניסיון החינם נגמר — ״אני בא״ חסום עד תשלום מנוי בביט בבוט + צילום מסך.";
+  }
 }
 paintTrial();
+setInterval(paintTrial, 1000); // live countdown, every second
 document.getElementById("loc-btn").onclick = () => {
   const box = document.getElementById("area-edit");
   box.classList.toggle("open");
