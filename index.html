@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>משמר — עבודות אבטחה עכשיו</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--green:#3f9d63;--green-soft:#dff2e4;--navy:#16324f;--muted:#6b7a89;--line:#e7edf1;--bg:#f7faf8}
+*{box-sizing:border-box;font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+body{margin:0;background:var(--bg);color:var(--navy)}
+header{padding:18px 18px 8px;display:flex;align-items:center;gap:10px}
+.logo{width:40px;height:40px;border-radius:12px;background:var(--green-soft);display:flex;align-items:center;justify-content:center;font-size:22px}
+h1{font-size:22px;margin:0}
+.sub{color:var(--muted);font-size:13px;margin-top:2px}
+main{padding:10px 16px 90px;max-width:560px;margin:0 auto}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:8px 0}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;font-size:13px;white-space:nowrap;cursor:pointer}
+.chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}
+.card.urgent{border-color:#f3d9c8;background:#fffaf5}
+.badge{display:inline-block;font-size:12px;border-radius:999px;padding:4px 10px;background:#fdeee2;color:#b45a1b}
+.badge.night{background:#e6edf5;color:var(--navy)}
+.title{font-size:17px;font-weight:650;margin:8px 0 4px}
+.meta{color:var(--muted);font-size:14px;line-height:1.7}
+.pay{font-size:26px;font-weight:700}
+.pay small{font-size:13px;color:var(--muted);font-weight:400}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.come{flex:1;background:var(--green-soft);color:#1e6b3c;border:0;border-radius:999px;padding:12px;font-size:15px;font-weight:600;cursor:pointer}
+.come:active{opacity:.8}
+.empty{text-align:center;color:var(--muted);padding:48px 16px;line-height:1.8}
+.ad{border:1.5px dashed #cfe3d4;background:#fbfefc;text-align:center;color:var(--muted)}
+input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:15px;margin:6px 0 12px;background:#fff}
+label{font-size:13px;color:var(--muted)}
+.primary{width:100%;background:var(--green);color:#fff;border:0;border-radius:999px;padding:13px;font-size:15px;font-weight:600;cursor:pointer}
+nav{position:fixed;bottom:0;right:0;left:0;background:#fff;border-top:1px solid var(--line);display:flex}
+nav button{flex:1;background:none;border:0;padding:10px 0 14px;font-size:12px;color:var(--muted);cursor:pointer}
+nav button.on{color:var(--green);font-weight:700}
+nav .ic{display:block;font-size:20px;margin-bottom:2px}
+section{display:none}section.on{display:block}
+.err{color:#b3261e;font-size:13px;min-height:18px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">🛡️</div>
+  <div><h1>משמר</h1><div class="sub">מאבטחים. משמרות. עכשיו.</div></div>
+</header>
+<main>
+<section id="tab-shifts" class="on">
+  <div class="chips">
+    <button class="chip on" data-f="all">⚡ הכל</button>
+    <button class="chip" data-f="urgent">🔥 דחוף</button>
+    <button class="chip" data-f="today">היום</button>
+    <button class="chip" data-f="armed">חמוש</button>
+  </div>
+  <div id="feed"><div class="empty">טוען משמרות…</div></div>
+  <div class="card ad">
+    <div style="font-size:22px">📌</div>
+    <div class="title">לוח מודעות — חברות אבטחה</div>
+    <div class="meta">פרסום לחברת אבטחה בתשלום, באישור המנהל.<br>לפרטים כתבו לבוט: פרסומת</div>
+  </div>
+</section>
+
+<section id="tab-publish">
+  <div class="card">
+    <div class="title">פרסום משמרת (חברות)</div>
+    <div class="meta">המשמרת תישלח לאישור הסדרן לפני פרסום.</div>
+    <label>עיר</label><input id="p-city" placeholder="לדוגמה: תל אביב">
+    <label>מתי</label><input id="p-when" placeholder="היום / מחר / הלילה">
+    <label>שעות</label><input id="p-hours" placeholder="18:00-02:00">
+    <label>שכר לשעה (₪)</label><input id="p-pay" inputmode="numeric" placeholder="60">
+    <label>חמוש?</label>
+    <select id="p-armed"><option>לא חמוש</option><option>חמוש</option></select>
+    <label><input type="checkbox" id="p-urgent" style="width:auto"> 🔥 דחוף — מעכשיו לעכשיו</label>
+    <button class="primary" onclick="publish()">שלח לאישור</button>
+    <div class="meta" id="p-msg"></div>
+  </div>
+</section>
+
+<section id="tab-profile">
+  <div class="card">
+    <div class="title">הרשמה עם מספר טלפון</div>
+    <label>אני</label>
+    <select id="r-role"><option value="guard">מאבטח</option><option value="company">חברת אבטחה</option></select>
+    <label>שם מלא / שם חברה</label><input id="r-name">
+    <label>מספר טלפון</label><input id="r-phone" inputmode="tel" placeholder="05X-XXXXXXX">
+    <label>אזור / עיר</label><input id="r-area">
+    <div class="err" id="r-err"></div>
+    <button class="primary" onclick="register()">הירשם</button>
+    <div class="meta">ההרשמה הסופית והאישור נעשים בבוט הטלגרם, עם שיתוף מספר מאומת.</div>
+  </div>
+  <div class="card">
+    <div class="title">💳 מנוי בביט</div>
+    <div class="meta">המאבטח משלם מנוי ומקבל עדכונים על עבודות יומיות מעכשיו לעכשיו.<br>לתשלום בביט כתבו לבוט: מנוי</div>
+  </div>
+</section>
+</main>
+<nav>
+  <button class="on" data-tab="shifts"><span class="ic">🛡️</span>משמרות</button>
+  <button data-tab="publish"><span class="ic">＋</span>פרסם</button>
+  <button data-tab="profile"><span class="ic">👤</span>פרופיל</button>
+</nav>
+<script>
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+let shifts = [], filter = "all";
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function render(){
+  const feed = document.getElementById("feed");
+  let list = shifts.filter(s =>
+    filter==="all" ? true :
+    filter==="urgent" ? s.urgent :
+    filter==="today" ? (s.date_text||"").includes("היום") || (s.date_text||"").includes("הלילה") :
+    (s.armed||"") === "חמוש");
+  if (!list.length) {
+    feed.innerHTML = '<div class="empty">אין משמרות פתוחות כרגע.<br>עקוב אחרי הבוט — נעדכן כשיגיעו 🔔</div>';
+    return;
+  }
+  feed.innerHTML = list.map(s => `
+    <div class="card ${s.urgent?"urgent":""}">
+      <span class="badge ${s.urgent?"":"night"}">${s.urgent?"🔥 דחוף · מאבטח עכשיו":"🛡️ משמרת"} · MS-${String(s.id).padStart(4,"0")}</span>
+      <div class="row"><div class="title">${esc(s.title || s.city || "משמרת אבטחה")}</div>
+      ${s.pay?`<div class="pay">${esc(s.pay)}₪ <small>לשעה</small></div>`:""}</div>
+      <div class="meta">${esc([s.city,s.date_text,s.hours,s.armed].filter(Boolean).join(" · "))}</div>
+      ${s.raw_text && !s.title ? `<div class="meta">${esc(s.raw_text)}</div>`:""}
+      <div style="margin-top:12px"><button class="come" onclick="come(${s.id})">⚡ אני בא</button></div>
+    </div>`).join("");
+}
+fetch("shifts.json?t=" + Date.now()).then(r=>r.json()).then(d=>{shifts=d.shifts||[];render()})
+  .catch(()=>{shifts=[];render()});
+document.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{
+  document.querySelectorAll(".chip").forEach(x=>x.classList.remove("on"));
+  c.classList.add("on"); filter=c.dataset.f; render();
+});
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("nav button").forEach(x=>x.classList.remove("on"));
+  b.classList.add("on");
+  document.querySelectorAll("section").forEach(s=>s.classList.remove("on"));
+  document.getElementById("tab-"+b.dataset.tab).classList.add("on");
+});
+function toBot(text){
+  if (tg && tg.sendData) { tg.sendData(JSON.stringify(text)); }
+  else alert("פתח דרך בוט הטלגרם @MishmarIL_bot");
+}
+function come(id){ toBot({type:"come", shift_id:id}); }
+function publish(){
+  const v=id=>document.getElementById(id).value.trim();
+  if(!v("p-city")){document.getElementById("p-msg").textContent="חסרה עיר.";return}
+  toBot({type:"publish", city:v("p-city"), when:v("p-when"), hours:v("p-hours"),
+         pay:v("p-pay"), armed:v("p-armed"),
+         urgent:document.getElementById("p-urgent").checked});
+  document.getElementById("p-msg").textContent="נשלח לאישור ✅";
+}
+function register(){
+  const phone=document.getElementById("r-phone").value.replace(/[\s\-()]/g,"");
+  const ok=/^(?:\+972|972|0)(5\d|7[2-9]|2|3|4|8|9)\d{7}$/.test(phone);
+  const err=document.getElementById("r-err");
+  if(!ok){err.textContent="מספר טלפון ישראלי לא תקין.";return}
+  err.textContent="";
+  toBot({type:"register", role:document.getElementById("r-role").value,
+         name:document.getElementById("r-name").value.trim(), phone,
+         area:document.getElementById("r-area").value.trim()});
+  err.style.color="#1e6b3c"; err.textContent="נשלח ✅ השלם אישור בבוט.";
+}
+</script>
+</body>
+</html>
