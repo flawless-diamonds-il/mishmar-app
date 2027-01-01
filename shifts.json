@@ -1,1 +1,1 @@
-{"shifts": [], "updated_at": 1798802889}
+{"shifts": [{"id": 2, "title": "שומר למושב משואה", "city": "מושב משואה", "date_text": "עבודה בערך חודש", "hours": "07:00-15:30/16:00", "pay": "500₪ למשמרת", "armed": null, "urgent": 0, "raw_text": "שומר למושב משואה · עבודה בערך חודש · 07:00-15:30/16:00 · 500₪ למשמרת", "notes": null, "status": "פורסם", "created_at": 1798806145, "published_at": 1798806190, "bumped_at": 1798806190, "lat": null, "lon": null, "company": "אבד", "long_term": 1}], "ads": [], "updated_at": 1798806190}
