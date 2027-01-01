@@ -112,9 +112,10 @@ section{display:none}section.on{display:block}
 .form-card .title{font-size:19px}
 .form-card .meta{margin:5px 0 8px}
 label{display:block;font-size:13px;color:var(--gray);margin-top:10px}
-input,select{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:14px;font-size:15px;
+input,select,textarea{width:100%;font-family:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:14px;font-size:15px;
   margin-top:5px;background:#fbfcfd;font-family:inherit;color:var(--navy);outline:none}
-input:focus,select:focus{border-color:var(--mint2)}
+input:focus,select:focus,textarea:focus{border-color:var(--mint2)}
+textarea{resize:vertical;min-height:76px}
 .check{display:flex;align-items:center;gap:8px;font-size:14.5px;color:var(--navy);margin-top:14px}
 .check input{width:auto;margin:0}
 .primary{width:100%;height:50px;margin-top:16px;border:0;border-radius:999px;cursor:pointer;font-family:inherit;
@@ -232,19 +233,16 @@ nav .plus svg{width:22px;height:22px}
 
   <section id="tab-publish">
     <div class="greet">
-      <h1>פרסום משמרת</h1>
-      <div class="sub">לחברות אבטחה — המשמרת מתפרסמת מיד בבוט ובאפליקציה. רק מודעה חריגה עוברת לאישור הסדרן.</div>
+      <h1>פרסום מודעה</h1>
+      <div class="sub">כולם יכולים לפרסם — בהודעה אחת, בלי הרשמה. מתפרסם מיד בבוט ובאפליקציה.</div>
     </div>
     <div class="form-card">
-      <label>עיר</label><input id="p-city" placeholder="לדוגמה: תל אביב">
-      <label>מתי</label><input id="p-when" placeholder="היום / מחר / הלילה">
-      <label>שעות</label><input id="p-hours" placeholder="18:00-02:00">
-      <label>שכר לשעה (₪)</label><input id="p-pay" inputmode="numeric" placeholder="60">
-      <label>חמוש?</label>
-      <select id="p-armed"><option>לא חמוש</option><option>חמוש</option></select>
-      <label class="check"><input type="checkbox" id="p-urgent"> 🔥 דחוף — מעכשיו לעכשיו</label>
+      <label>המודעה</label>
+      <textarea id="p-text" rows="3" placeholder="לדוגמה: ירושלים · היום · 18:00-02:00 · 60 לשעה · לא חמוש"></textarea>
+      <label>הערות (לא חובה)</label>
+      <input id="p-notes" placeholder="הערות שלך למאבטחים">
       <button class="primary" onclick="publish()">פרסם עכשיו</button>
-      <div class="meta" id="p-msg"></div>
+      <div class="meta" id="p-msg">אפשר גם תמונה עם כיתוב — דרך הבוט 📢</div>
     </div>
   </section>
 
@@ -263,10 +261,9 @@ nav .plus svg{width:22px;height:22px}
       <select id="r-role"><option value="guard">מאבטח</option><option value="company">חברת אבטחה</option></select>
       <label>שם מלא / שם חברה</label><input id="r-name">
       <label>מספר טלפון</label><input id="r-phone" inputmode="tel" placeholder="05X-XXXXXXX">
-      <label>אזור / עיר</label><input id="r-area">
       <div class="err" id="r-err"></div>
       <button class="primary" onclick="register()">הירשם</button>
-      <div class="meta">ההרשמה הסופית והאישור נעשים בבוט הטלגרם, עם שיתוף מספר מאומת.</div>
+      <div class="meta">הרשמה קצרה: שם וטלפון בלבד. בבוט אפשר גם שיתוף מספר מאומת.</div>
     </div>
     <div class="form-card">
       <div class="title">🟢 אני זמין לשמירה באזור זה</div>
@@ -511,6 +508,7 @@ function cardHtml(s){
       ${need ? `<div class="line">${s.urgent ? IC.shield : IC.person}<span>נדרש מאבטח 1${need ? " · " + esc(need) : ""}</span></div>` : ""}
     </div>
     ${s.raw_text && !s.title ? `<div class="raw">${esc(s.raw_text)}</div>` : ""}
+    ${s.notes ? `<div class="raw">📝 הערות: ${esc(s.notes)}</div>` : ""}
     <div class="btn-row">
       ${isTaken(s)
         ? `<button class="come taken" disabled>✅ ${esc(s.status)}</button>`
@@ -659,11 +657,10 @@ function setAvailability(){
   }
 }
 function publish(){
-  const v = id => document.getElementById(id).value.trim();
-  if (!v("p-city")) { document.getElementById("p-msg").textContent = "חסרה עיר."; return; }
-  if (toBot({type: "publish", city: v("p-city"), when: v("p-when"), hours: v("p-hours"),
-             pay: v("p-pay"), armed: document.getElementById("p-armed").value,
-             urgent: document.getElementById("p-urgent").checked}))
+  const text = document.getElementById("p-text").value.trim();
+  const notes = document.getElementById("p-notes").value.trim();
+  if (!text) { document.getElementById("p-msg").textContent = "כתוב את המודעה."; return; }
+  if (toBot({type: "publish", text, notes}))
     document.getElementById("p-msg").textContent = "פורסם ✅ קופץ בבוט ובאפליקציה";
 }
 function register(){
@@ -672,7 +669,7 @@ function register(){
   const err = document.getElementById("r-err");
   if (!ok) { err.className = "err"; err.textContent = "מספר טלפון ישראלי לא תקין."; return; }
   const name = document.getElementById("r-name").value.trim();
-  const area = document.getElementById("r-area").value.trim();
+  const area = areaInput.value.trim();
   if (toBot({type: "register", role: document.getElementById("r-role").value, name, phone, area})) {
     if (!localStorage.getItem("mishmar_registered_at"))
       localStorage.setItem("mishmar_registered_at", Date.now());
@@ -681,7 +678,7 @@ function register(){
                 document.getElementById("greet-name").textContent = name.split(" ")[0]; }
     if (area) { areaInput.value = area; localStorage.setItem("mishmar_area", area); paintArea();
 document.getElementById("a-area").value = areaInput.value; }
-    err.className = "err ok"; err.textContent = "נשלח ✅ השלם אישור בבוט.";
+    err.className = "err ok"; err.textContent = "נרשמת ✅";
   }
 }
 </script>
